@@ -2,7 +2,7 @@
 name: caller
 description: Requires library sections from another prompt file.
 runvil: 0
-prompts:
+require:
   - strings.md
 ---
 
