@@ -1,7 +1,7 @@
 //! The `strlib_pack` Pack: no tools, only a Lua prelude read from disk when
 //! the Host starts, so editing the Lua needs no rebuild.
 //!
-//! Registered in runvil-cli's `main.rs` next to the MCP Plugin:
+//! Registered on the Host's builder:
 //!
 //! ```text
 //! .with_rust_plugin(move |packs| strlib::install(packs, &prelude_path))

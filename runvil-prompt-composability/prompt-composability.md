@@ -23,21 +23,36 @@ Preludes also see only a limited set of globals: base Lua functions, `string`, `
 
 Option 1 meets the requirements only partly. Lua functions work, but markdown-only sections can exist only as Lua strings inside the prelude, with no `markdown` library to parse them. It also only works through a Rust plugin compiled into every Host that needs it.
 
-## Option 2: frontmatter require/include/import (Engine imports other prompts)
+## Option 2: import prompts listed under `prompts:` (Engine change)
 
-A prompt lists the prompts it imports in its frontmatter by filename:
+Reuse the existing `prompts:` frontmatter key, which today lists the prompts `execute` may run. A listed prompt can also be imported:
 
-    require:
+    prompts:
       - strings.md
-      - house-style.md
 
-Each section that uses an import binds it with `require` and the filename, choosing its own local name:
+`require` with a filename returns a handle to that prompt. The handle loads library sections and reads sections from the imported prompt, the same way `require '/lib'` and `prompt.section` work on the current prompt:
 
-    local strlib = require 'strings.md'
-    local style = require 'house-style.md'
+    local strings = require 'strings.md'
+    local strlib = strings.require('/lib')
+    local style = strings.section('/House style')
 
-The Engine finds and parses every listed prompt before the run starts, and `require` refuses a filename the frontmatter does not list. A filename never starts with `/`, so it cannot be confused with an in-prompt section path such as `require '/helpers'`. As with today's `require`, each section VM loads an import at most once, and only when a section asks for it.
+The imported prompt is an ordinary prompt and its libraries are ordinary sections, with no special preamble or module file.
 
-The value `require` returns holds the table returned by the Lua before the imported prompt's first heading, as in `strlib.slug(...)`, along with that prompt's sections, read the way `prompt.section` reads the current prompt, as in `strlib.section('/House style')`. Paths written inside the imported prompt keep resolving in that prompt, and errors point at its own file and line.
+Design Decisions:
 
-This option meets every requirement: shared Lua and Markdown live in ordinary prompt files, edits take effect on the next run, and it works on every Host, the Workshop included. It needs an Engine change, though.
+* `require` refuses a filename not listed under `prompts:`, the same rule as `execute`. Filenames never start with `/`, so they can't be confused with section paths.
+* Paths written in imported code (`prompt.section`, `require`) resolve in the imported prompt, even when the caller calls its functions later. Today's per-library environment already does this within one prompt; the library key gains the prompt.
+* First cut: `call`, `jump`, and `tasks` raise an error in imported code.
+* Imported code's globals stay in its own environment. Only the value its library returns reaches the caller. It still sees the Engine globals and shares the caller's `var`.
+* The imported prompt's frontmatter: `runvil:` is checked, its own `prompts:` governs its nested imports, and its `uses:` preludes install into its own environment. `models:`, `max_tool_iterations`, and `args:` come from the caller.
+* The `require` cache and cycle check are keyed by prompt and section, so cycles across files are caught.
+* Every traceback frame names its file, as in ``strings.md section `lib` prologue:18``. The order stays Lua-style.
+* A prompt that is imported and also run directly must not let its walk reach a library section, the same rule as in-prompt libraries today.
+
+This option meets every requirement: shared Lua and Markdown live in ordinary prompt files, and edits take effect on the next run. It needs an Engine change, though.
+
+## Engine vs Host
+
+* Engine: refusing names not listed under `prompts:`, parsing every listed prompt before the run starts, `execute`, and the import design above.
+* Host: what a listed name such as `strings.md` resolves to. The Engine asks the Host's `PromptFinder` for each name and never reads files itself.
+* Names are Host-specific. The Workshop's finder serves the agents in its agents folder by file stem, so `strings.md` in that folder is listed as `strings`, and subfolders are not reachable. Imports would reuse that finder with no Host change.

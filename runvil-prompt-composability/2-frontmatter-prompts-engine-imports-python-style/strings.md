@@ -4,6 +4,18 @@ description: String helpers and shared prose for other prompts to import.
 runvil: 0
 ---
 
+## About
+
+```lua
+return 'strings.md holds shared helpers; import it with require'
+```
+
+## House style
+
+Write plainly. Cite paper numbers.
+
+## lib
+
 ```lua
 local M = {}
 
@@ -17,7 +29,3 @@ end
 
 return M
 ```
-
-## House style
-
-Write plainly. Cite paper numbers.
