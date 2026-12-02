@@ -23,7 +23,7 @@ Preludes also see only a limited set of globals: base Lua functions, `string`, `
 
 Option 1 meets the requirements only partly. Lua functions work, but markdown-only sections can exist only as Lua strings inside the prelude, with no `markdown` library to parse them. It also only works through a Rust plugin compiled into every Host that needs it.
 
-## Option 2: import prompts listed under `prompts:` (Engine change)
+## Option 2: import prompts listed under `prompts:`
 
 Reuse the existing `prompts:` frontmatter key, which today lists the prompts `execute` may run. A listed prompt can also be imported:
 
@@ -49,10 +49,29 @@ Design Decisions:
 * Every traceback frame names its file, as in ``strings.md section `lib` prologue:18``. The order stays Lua-style.
 * A prompt that is imported and also run directly must not let its walk reach a library section, the same rule as in-prompt libraries today.
 
-This option meets every requirement: shared Lua and Markdown live in ordinary prompt files, and edits take effect on the next run. It needs an Engine change, though.
+This option meets every requirement: shared Lua and Markdown live in ordinary prompt files, and edits take effect on the next run.
 
-## Engine vs Host
+## What each option changes
 
-* Engine: refusing names not listed under `prompts:`, parsing every listed prompt before the run starts, `execute`, and the import design above.
-* Host: what a listed name such as `strings.md` resolves to. The Engine asks the Host's `PromptFinder` for each name and never reads files itself.
-* Names are Host-specific. The Workshop's finder serves the agents in its agents folder by file stem, so `strings.md` in that folder is listed as `strings`, and subfolders are not reachable. Imports would reuse that finder with no Host change.
+Option 1, Rust plugin compiled into each Host (works today):
+
+* Each Host (Workshop and others): add the plugin, which registers the Pack and reads its `.lua` prelude from disk at startup, then rebuild the Host once.
+* Engine, harness, plugin API: nothing.
+* Prompts: declare the Pack under `uses:`.
+
+Option 1, DLL plugin (no Host rebuild per plugin):
+
+* Plugin API (`runvil-plugin-api`): add a prelude to `RvPackInfo`, as a new contract version.
+* Harness plugin loader: pass that prelude on to the Pack.
+* Each Host: bump its harness and plugin API pins, and load plugins from a directory (the Workshop already does).
+* Prompts: declare the Pack under `uses:`.
+
+Option 2:
+
+* Engine (`runvil-harness`): `require` with a filename, the handle's `require` and `section`, and the design decisions above.
+* Language guide (`runvil-docs`): document the above.
+* Each Host: bump its harness pin. No other change, because imports reuse the Host's existing `PromptFinder`, which already serves `execute`.
+* Plugin API: nothing.
+* Prompts: list imports under `prompts:`.
+
+Listed names are Host-specific. The Engine asks the Host's `PromptFinder` for each name and never reads files itself. The Workshop's finder serves the agents in its agents folder by file stem, so `strings.md` in that folder is listed as `strings`, and subfolders are not reachable.
