@@ -1,16 +1,8 @@
 ---
 name: strings
-description: String helpers and shared prose for other prompts to require.
+description: String helpers and shared prose for other prompts to import.
 runvil: 0
 ---
-
-## Main
-
-```lua
-return 'strings.md is a library; require its sections from another prompt'
-```
-
-## Helpers
 
 ```lua
 local M = {}
